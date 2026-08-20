@@ -19,10 +19,14 @@ if (!$conn) {
 $log = [];
 
 function exec_sql($conn, $sql, &$log, $label) {
-    if (mysqli_query($conn, $sql)) {
-        $log[] = ['ok', $label];
-    } else {
-        $log[] = ['err', $label . ' — ' . mysqli_error($conn)];
+    try {
+        if (mysqli_query($conn, $sql)) {
+            $log[] = ['ok', $label];
+        } else {
+            $log[] = ['err', $label . ' — ' . mysqli_error($conn)];
+        }
+    } catch (mysqli_sql_exception $e) {
+        $log[] = ['err', $label . ' — ' . $e->getMessage()];
     }
 }
 
@@ -39,13 +43,29 @@ exec_sql($conn, "CREATE TABLE IF NOT EXISTS users (
 
 // 3. Buat tabel barang
 exec_sql($conn, "CREATE TABLE IF NOT EXISTS barang (
-    id          INT           PRIMARY KEY AUTO_INCREMENT,
-    kode_barang VARCHAR(10)   NOT NULL UNIQUE,
-    nama_barang VARCHAR(100)  NOT NULL,
-    kategori    VARCHAR(50)   NOT NULL,
-    stok        INT           NOT NULL DEFAULT 0,
-    harga       DECIMAL(10,2) NOT NULL DEFAULT 0.00
+    id            INT           PRIMARY KEY AUTO_INCREMENT,
+    kode_barang   VARCHAR(10)   NOT NULL UNIQUE,
+    nama_barang   VARCHAR(100)  NOT NULL,
+    kategori      VARCHAR(50)   NOT NULL,
+    stok          INT           NOT NULL DEFAULT 0,
+    harga         DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    tanggal_masuk DATE          NOT NULL DEFAULT (CURRENT_DATE)
 )", $log, 'Buat tabel barang');
+
+// 3b. Jaga kompatibilitas jika tabel barang sudah ada dari setup sebelumnya (tanpa tanggal_masuk).
+// MySQL tidak mendukung "ADD COLUMN IF NOT EXISTS" (beda dengan MariaDB), jadi cek manual dulu.
+$kolom_ada = mysqli_query($conn, "
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = 'db_simbar' AND TABLE_NAME = 'barang' AND COLUMN_NAME = 'tanggal_masuk'
+");
+if ($kolom_ada && mysqli_num_rows($kolom_ada) === 0) {
+    exec_sql($conn,
+        "ALTER TABLE barang ADD COLUMN tanggal_masuk DATE NOT NULL DEFAULT (CURRENT_DATE)",
+        $log, 'Menambahkan kolom tanggal_masuk ke tabel barang'
+    );
+} else {
+    $log[] = ['ok', 'Kolom tanggal_masuk sudah tersedia di tabel barang'];
+}
 
 // 4. Seed admin (password: admin123)
 $hash = password_hash('admin123', PASSWORD_BCRYPT);
@@ -58,20 +78,21 @@ exec_sql($conn,
 
 // 5. Seed sample barang
 $sample = [
-    ['BRG001', 'Laptop ASUS VivoBook',    'Elektronik', 15,  8500000],
-    ['BRG002', 'Mouse Logitech M235',     'Elektronik', 42,  185000],
-    ['BRG003', 'Kemeja Flannel Pria',     'Pakaian',    30,  120000],
-    ['BRG004', 'Mie Instan Goreng',       'Makanan',    200, 3500],
-    ['BRG005', 'Headphone Sony WH-1000',  'Elektronik', 8,   3200000],
+    ['BRG001', 'Laptop ASUS VivoBook',    'Elektronik', 15,  8500000, '2026-06-03'],
+    ['BRG002', 'Mouse Logitech M235',     'Elektronik', 42,  185000,  '2026-06-18'],
+    ['BRG003', 'Kemeja Flannel Pria',     'Pakaian',    30,  120000,  '2026-07-05'],
+    ['BRG004', 'Mie Instan Goreng',       'Makanan',    200, 3500,    '2026-07-21'],
+    ['BRG005', 'Headphone Sony WH-1000',  'Elektronik', 8,   3200000, '2026-08-10'],
 ];
 
-foreach ($sample as [$kode, $nama, $kat, $stok, $harga]) {
+foreach ($sample as [$kode, $nama, $kat, $stok, $harga, $tanggal]) {
     $k = mysqli_real_escape_string($conn, $kode);
     $n = mysqli_real_escape_string($conn, $nama);
     $c = mysqli_real_escape_string($conn, $kat);
+    $t = mysqli_real_escape_string($conn, $tanggal);
     exec_sql($conn,
-        "INSERT IGNORE INTO barang (kode_barang, nama_barang, kategori, stok, harga)
-         VALUES ('$k', '$n', '$c', $stok, $harga)",
+        "INSERT IGNORE INTO barang (kode_barang, nama_barang, kategori, stok, harga, tanggal_masuk)
+         VALUES ('$k', '$n', '$c', $stok, $harga, '$t')",
         $log,
         "Seed barang: $nama"
     );

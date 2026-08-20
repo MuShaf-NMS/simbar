@@ -60,9 +60,39 @@ $stat = mysqli_fetch_assoc(mysqli_query($koneksi,
 
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h5 class="fw-bold mb-0">Manajemen Inventaris</h5>
-        <a href="tambah.php" class="btn btn-primary">
-            <i class="bi bi-plus-circle-fill me-1"></i> Tambah Barang
-        </a>
+        <div class="d-flex gap-2">
+            <a href="export_excel.php" class="btn btn-outline-success">
+                <i class="bi bi-file-earmark-excel-fill me-1"></i> Export Excel
+            </a>
+            <a href="tambah.php" class="btn btn-primary">
+                <i class="bi bi-plus-circle-fill me-1"></i> Tambah Barang
+            </a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header fw-semibold">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Laporan Stok Bulanan (PDF)
+        </div>
+        <div class="card-body">
+            <form action="laporan_pdf.php" method="GET" target="_blank" class="row g-3 align-items-end">
+                <div class="col-sm-4 col-md-3">
+                    <label for="tanggal_mulai" class="form-label small fw-semibold mb-1">Dari Tanggal</label>
+                    <input type="date" id="tanggal_mulai" name="tanggal_mulai" class="form-control"
+                        value="<?= date('Y-m-01') ?>" required>
+                </div>
+                <div class="col-sm-4 col-md-3">
+                    <label for="tanggal_akhir" class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
+                    <input type="date" id="tanggal_akhir" name="tanggal_akhir" class="form-control"
+                        value="<?= date('Y-m-d') ?>" required>
+                </div>
+                <div class="col-sm-4 col-md-3">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-printer-fill me-1"></i> Cetak Laporan
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
